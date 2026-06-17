@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useAuth } from '../composables/useAuth'
 
 type Mode = 'signin' | 'signup'
+
+const { signIn, signUp, signInWithGoogle } = useAuth()
 
 const mode = ref<Mode>('signin')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
-const status = ref('')
+const error = ref('')
 
 const isSignUp = computed(() => mode.value === 'signup')
 
@@ -18,29 +21,32 @@ const passwordsMatch = computed(
 
 function toggleMode() {
   mode.value = isSignUp.value ? 'signin' : 'signup'
-  status.value = ''
+  error.value = ''
   password.value = ''
   confirmPassword.value = ''
 }
 
 function handleEmailSubmit() {
+  error.value = ''
   if (!emailValid.value || password.value.length < 6) {
-    status.value = 'Please enter a valid email and a password of at least 6 characters.'
+    error.value = 'Please enter a valid email and a password of at least 6 characters.'
     return
   }
   if (!passwordsMatch.value) {
-    status.value = 'Passwords do not match.'
+    error.value = 'Passwords do not match.'
     return
   }
-  status.value = isSignUp.value
-    ? `Creating your account for ${email.value}…`
-    : `Signing in as ${email.value}…`
+  const result = isSignUp.value
+    ? signUp(email.value, password.value)
+    : signIn(email.value, password.value)
+  if (!result.ok) {
+    error.value = result.error ?? 'Something went wrong. Please try again.'
+  }
 }
 
 function handleGoogle() {
-  status.value = isSignUp.value
-    ? 'Signing up with Google…'
-    : 'Continuing with Google…'
+  error.value = ''
+  signInWithGoogle()
 }
 </script>
 
@@ -107,7 +113,7 @@ function handleGoogle() {
         </button>
       </form>
 
-      <p v-if="status" class="status" role="status">{{ status }}</p>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
 
       <p class="foot">
         <template v-if="isSignUp">
@@ -270,12 +276,13 @@ input:focus {
   background: linear-gradient(135deg, #5457e6, #7c44f0);
 }
 
-.status {
+.error {
   margin: 16px 0 0;
   padding: 10px 12px;
   font-size: 13px;
-  color: #3730a3;
-  background: #eef2ff;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
   border-radius: 10px;
   text-align: center;
 }
